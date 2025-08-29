@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Управление заказами</title>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h1>Управление заказами</h1>
+    
+    <!-- Форма поиска заказа -->
+    <div>
+        <h2>Поиск информации о заказе</h2>
+        <label for="orderId">ID заказа:</label>
+        <input type="text" id="orderId" placeholder="Введите ID заказа">
+        <button onclick="getOrderInfo()">Найти</button>
+    </div>
+    
+    <div id="result" style="margin-top: 20px;"></div>
+    
+    <!-- Форма отправки тестового заказа -->
+    <div style="margin-top: 40px;">
+        <h2>Отправка тестового заказа</h2>
+        <label for="testOrderId">ID тестового заказа:</label>
+        <input type="text" id="testOrderId" placeholder="Введите ID для тестового заказа">
+        <button onclick="sendTestOrder()">Отправить</button>
+    </div>
+    
+    <div id="sendResult" style="margin-top: 20px;"></div>
+    
+    <script>
+        // Функция для поиска заказа
+        function getOrderInfo() {
+            const orderId = document.getElementById('orderId').value.trim();
+            const resultDiv = document.getElementById('result');
+            
+            if (!orderId) {
+                resultDiv.innerHTML = '<p style="color: red;">Пожалуйста, введите ID заказа</p>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<p>Загрузка...</p>';
+            
+            // Используем правильный endpoint /order/
+            fetch(`http://localhost:8081/order/${orderId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Заказ не найден');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    resultDiv.innerHTML = `
+                        <h3>Информация о заказе #${orderId}</h3>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                })
+                .catch(error => {
+                    resultDiv.innerHTML = `<p style="color: red;">Ошибка: ${error.message}</p>`;
+                });
+        }
+        
+        // Функция для отправки тестового заказа
+        function sendTestOrder() {
+            const orderId = document.getElementById('testOrderId').value.trim();
+            const resultDiv = document.getElementById('sendResult');
+            
+            if (!orderId) {
+                resultDiv.innerHTML = '<p style="color: red;">Пожалуйста, введите ID для тестового заказа</p>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<p>Отправка...</p>';
+            
+            // Отправляем запрос на эндпоинт /test-order
+            fetch(`http://localhost:8081/test-order?id=${orderId}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Ошибка при отправке заказа');
+                    }
+                    return response.text();
+                })
+                .then(data => {
+                    resultDiv.innerHTML = `<p style="color: green;">${data}</p>`;
+                })
+                .catch(error => {
+                    resultDiv.innerHTML = `<p style="color: red;">Ошибка: ${error.message}</p>`;
+                });
+        }
+        
+        // Обработка нажатия Enter в полях ввода
+        document.getElementById('orderId').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                getOrderInfo();
+            }
+        });
+        
+        document.getElementById('testOrderId').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendTestOrder();
+            }
+        });
+    </script>
+</body>
+</html>

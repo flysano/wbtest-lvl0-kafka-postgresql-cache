@@ -1,0 +1,87 @@
+version: '3.5'
+
+services:
+#Запуст брокера Kafka с Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.7.1
+    hostname: zookeeper
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SERVER_ID: 1
+      ZOOKEEPER_INIT_LIMIT: 3
+      ZOOKEEPER_SYNC_LIMIT: 2
+    networks:
+      - kafka-net
+
+  kafka:
+    image: confluentinc/cp-server:7.7.1
+    hostname: kafka
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9091:9091"
+      - "29091:29091"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9091,PLAINTEXT_HOST://localhost:29091
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - kafka-net
+#Контейнер с Postgres
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: wbdb
+      POSTGRES_USER: wbuser
+      POSTGRES_PASSWORD: wbpass
+    ports:
+      - "5432:5432"
+    networks:
+      - kafka-net
+
+
+  kafka-ui:
+    container_name: kafka-ui
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - 9020:8080
+    environment:
+      DYNAMIC_CONFIG_AUTH_ENABLED: 'false'
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9091
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    depends_on:
+      - kafka
+    networks:
+      - kafka-net
+
+  app:
+    build: .
+    container_name: app
+    ports:
+      - "8081:8081"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=wbuser
+      - DB_PASSWORD=wbpass
+      - DB_NAME=wbdb
+    depends_on:
+      - kafka
+      - postgres
+    command: [ "sh", "-c", "sleep 5 && go run ./main.go" ]
+    networks:
+      - kafka-net
+
+networks:
+  kafka-net:
+    driver: bridge
